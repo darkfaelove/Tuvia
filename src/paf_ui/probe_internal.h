@@ -27,6 +27,7 @@
 #include "paf_ui/widget_position.h"
 #include "paf_ui/search_headers.h"
 #include "paf_ui/header_gradient.h"
+#include "paf_ui/theme.h"
 #include "paf_ui/pull_refresh.h"
 #include "paf_ui/live_badge.h"
 #include "paf_ui/image_fetch.h"
@@ -41,6 +42,7 @@
 #include "yt/share_qr.h"
 #include "yt/avatar.h"
 #include "net/download.h"
+#include "net/mp3_download.h"
 #include "log.h"
 extern "C" {
 #include "ui/strings.h"
@@ -250,7 +252,7 @@ void paint_subscription(ui::Widget *page, const SubscriptionView &view, bool cha
 void apply_notification_result(SubscriptionView &view, const PbResult &result, uint64_t now);
 
 // ---- Search results page (search_page.cpp) ----
-constexpr int search_filter_action = 450, search_filter_choice = 451, search_retry_action = 456;
+constexpr int search_filter_action = 450, search_filter_choice = 451, search_retry_action = 458;
 constexpr int search_channel_action = 60000, search_subscribe_action = 60240;
 constexpr int search_subscription_action = 60480, search_card_action = 61000, search_avatar_action = 61240;
 struct SearchCard {
@@ -516,7 +518,7 @@ void update_broadcast_controls(const VtDecoderPlayerStatus *status, uint64_t now
 // ---- Player options and settings (player_options.cpp) ----
 constexpr int confirm_unsubscribe_action = 419, channel_back_action = 420;
 constexpr int preference_choice = 64600, preference_choice_stride = 16;
-constexpr unsigned preference_rows = PB_PREF_THUMBNAIL - PB_PREF_LANGUAGE + 1;
+constexpr unsigned preference_rows = PB_PREF_THEME - PB_PREF_LANGUAGE + 1;
 struct SubscriptionChange {
     char channel_id[YT_CHANNEL_ID_LEN];
     int option;
@@ -526,7 +528,10 @@ extern bool home_options;
 extern VtHomeSettle home_settle;
 extern VtHomeSwipe home_swipe;
 extern char notification_channel_id[YT_CHANNEL_ID_LEN];
-extern int pending_preference_values[PB_PREF_THUMBNAIL + 1];
+extern int pending_preference_values[PB_PREF_THEME + 1];
+void apply_theme_to_home();
+void apply_theme_to_watch();
+void apply_theme_to_card(ui::Widget *item, bool suggested);
 extern unsigned pending_preferences;
 extern SubscriptionChange pending_subscription_change;
 extern int playback_speed;

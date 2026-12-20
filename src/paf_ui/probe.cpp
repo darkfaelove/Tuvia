@@ -220,7 +220,7 @@ SubscriptionView channel_subscription, media_subscription;
 char unsubscribe_channel_id[YT_CHANNEL_ID_LEN];
 char notification_channel_id[YT_CHANNEL_ID_LEN];
 unsigned pending_preferences;
-int pending_preference_values[PB_PREF_THUMBNAIL + 1];
+int pending_preference_values[PB_PREF_THEME + 1];
 bool preferences_need_refresh;
 SubscriptionChange pending_subscription_change;
 SearchView *search_view;
@@ -361,12 +361,106 @@ void update_loading() {
     else if (video_failed) loading(media_page(), "video_busy", video_busy_visible, false);
 }
 
+const VtThemePalette *current_theme() {
+    return vt_theme_palette(pb_preference(PB_PREF_THEME));
+}
+
+intrusive_ptr<graph::Surface> make_solid_surface(const VtThemeColor &c) {
+    intrusive_ptr<graph::Surface> surface;
+    surface = new graph::Surface(gutil::GetDefaultSurfacePool(),
+        4, 4, ImageMode_RGBA8888, ImageOrder_Linear, 1, 1, false);
+    if (!surface.get()) return surface;
+    auto *pixels = static_cast<uint8_t *>(surface->Lock());
+    if (!pixels) return surface;
+    const uint8_t r = static_cast<uint8_t>(c.r * 255.0f + 0.5f);
+    const uint8_t g = static_cast<uint8_t>(c.g * 255.0f + 0.5f);
+    const uint8_t b = static_cast<uint8_t>(c.b * 255.0f + 0.5f);
+    const uint8_t a = static_cast<uint8_t>(c.a * 255.0f + 0.5f);
+    const int stride = surface->GetStride(0);
+    for (int y = 0; y < 4; ++y) {
+        for (int x = 0; x < 4; ++x) {
+            auto *p = pixels + y * stride + x * 4;
+            p[0] = r; p[1] = g; p[2] = b; p[3] = a;
+        }
+    }
+    surface->Unlock();
+    surface->TexFlush();
+    return surface;
+}
+
+void tint_plane(ui::Widget *page, const char *id, const intrusive_ptr<graph::Surface> &tex) {
+    if (!page || !tex.get()) return;
+    if (auto *w = page->FindChild(id)) w->SetTexture(tex);
+}
+
+void tint_text(ui::Widget *page, const char *id, const VtThemeColor &c) {
+    if (!page) return;
+    if (auto *w = static_cast<ui::Text *>(page->FindChild(id)))
+        w->SetStyleAttribute(graph::TextStyleAttribute_Color, 0, 0, math::v4(c.r, c.g, c.b, c.a));
+}
+
+void apply_theme_to_card(ui::Widget *item, bool suggested) {
+    if (!item) return;
+    const VtThemePalette *theme = current_theme();
+    tint_text(item, "card_title", theme->text_primary);
+    tint_text(item, "card_meta", theme->text_secondary);
+    if (!suggested) tint_text(item, "card_channel", theme->text_secondary);
+}
+
+void paint_category(int index);
+bool attach_header_gradient(HeaderFade &fade);
+
+void apply_theme_to_home() {
+    if (!home) return;
+    const VtThemePalette *theme = current_theme();
+    auto bg_tex = make_solid_surface(theme->background);
+    auto surface_tex = make_solid_surface(theme->surface);
+    auto divider_tex = make_solid_surface(theme->divider);
+    tint_plane(home, "root", bg_tex);
+    tint_plane(home, "rail", surface_tex);
+    tint_plane(home, "rail_divider", divider_tex);
+    tint_plane(home, "home_header_solid", bg_tex);
+    tint_text(home, "home_status", theme->text_secondary);
+    tint_text(home, "home_empty", theme->text_secondary);
+    tint_text(home, "search_result_term", theme->text_primary);
+    const char *captions[] = {"label_nav_home", "label_nav_shorts", "label_nav_subs", "label_nav_account"};
+    for (int i = 0; i < 4; ++i)
+        tint_text(home, captions[i], i + 1 == home_destination ? theme->accent : theme->nav_caption);
+    paint_category(home_category);
+    if (active_header_fade) {
+        HeaderFade *prev = active_header_fade;
+        active_header_fade = nullptr;
+        attach_header_gradient(*prev);
+    }
+    for (int g = 0; g < first_channel_group; ++g) {
+        for (int i = 0; i < feeds[g].count && i < VT_PAGED_VIDEO_LIMIT; ++i) {
+            if (cells[g][i]) apply_theme_to_card(cells[g][i], g == 1);
+        }
+    }
+}
+
+void apply_theme_to_watch() {
+    if (!watch) return;
+    const VtThemePalette *theme = current_theme();
+    auto bg_tex = make_solid_surface(theme->background);
+    auto surface_tex = make_solid_surface(theme->surface);
+    auto divider_tex = make_solid_surface(theme->divider);
+    tint_plane(watch, "watch_root", bg_tex);
+    tint_plane(watch, "watch_info_bg", surface_tex);
+    tint_plane(watch, "watch_divider", divider_tex);
+    tint_text(watch, "watch_title", theme->text_primary);
+    tint_text(watch, "watch_channel", theme->text_primary);
+    tint_text(watch, "watch_meta", theme->text_secondary);
+    tint_text(watch, "watch_description", theme->text_secondary);
+}
+
 void text_color(ui::Widget *page, const char *id, bool selected) {
     auto *w = static_cast<ui::Text *>(page->FindChild(id));
-    const float gray = selected ? 0.05f : 0.55f;
+    const VtThemePalette *theme = current_theme();
+    const VtThemeColor &c = selected ? theme->text_primary : theme->text_secondary;
     // Native text range (0, 0), as used by NetStream. Font size lives in RCO.
     if (w) w->SetStyleAttribute(graph::TextStyleAttribute_Color, 0, 0,
-                                math::v4(gray, gray, gray, 1));
+                                math::v4(c.r, c.g, c.b, c.a));
 }
 
 void paint_category(int index) {
@@ -767,7 +861,9 @@ bool attach_header_gradient(HeaderFade &fade) {
     if (!texture.get()) return false;
     auto *pixels = static_cast<unsigned char *>(texture->Lock());
     if (!pixels) return false;
-    const bool filled = vt_header_gradient_fill(pixels, width, height, texture->GetStride(0));
+    const VtThemePalette *theme = current_theme();
+    const bool filled = vt_header_gradient_fill_rgb(pixels, width, height, texture->GetStride(0),
+                                                    theme->header_r, theme->header_g, theme->header_b);
     texture->Unlock();
     if (!filled) return false;
     texture->TexFlush();
@@ -1159,6 +1255,7 @@ void paint_video_card(ui::ListItem *item, const yt_video_t &video, bool suggeste
         } else live->Hide();
         if (!local) vt_avatar_bind(item->FindChild("card_avatar"), video.avatar_url, &video, VT_AVATAR_HOME);
     }
+    apply_theme_to_card(item, suggested);
 }
 
 void apply_notification_result(SubscriptionView &view, const PbResult &result, uint64_t now) {
@@ -1284,6 +1381,7 @@ void make_horizontal_scrim(ui::Widget *widget, int width, int fade_start, int fa
     auto *pixels = static_cast<uint8_t *>(texture->Lock());
     if (!pixels) return;
     const int stride = texture->GetStride(0);
+    const VtThemePalette *theme = current_theme();
     // One native plane draws the continuous opacity ramp.
     for (int x = 0; x < width; ++x) {
         const float mix = x <= fade_start ? 0.0f : x >= fade_end ? 1.0f :
@@ -1292,7 +1390,9 @@ void make_horizontal_scrim(ui::Widget *widget, int width, int fade_start, int fa
         const uint8_t alpha = static_cast<uint8_t>(opacity * (reverse ? ease : 1.0f - ease) + 0.5f);
         for (int y = 0; y < height; ++y) {
             auto *pixel = pixels + y * stride + 4 * x;
-            pixel[0] = pixel[1] = pixel[2] = 240;
+            pixel[0] = theme->header_r;
+            pixel[1] = theme->header_g;
+            pixel[2] = theme->header_b;
             pixel[3] = alpha;
         }
     }
@@ -1997,7 +2097,7 @@ void action(int32_t, ui::Handler *, ui::Event *event, void *userdata) {
     } else if (id == search_filter_action && search_results_active()) {
         VtSettingChoice choices[] = {{vt_str(S_FILTER_ALL), search_filter_choice}, {vt_str(S_FILTER_VIDEOS), search_filter_choice + 1},
             {vt_str(S_NAV_SHORTS), search_filter_choice + 2}, {vt_str(S_PLAYLISTS), search_filter_choice + 3},
-            {vt_str(S_FILTER_CHANNELS), search_filter_choice + 4}};
+            {vt_str(S_FILTER_CHANNELS), search_filter_choice + 4}, {vt_str(S_FILTER_MUSIC), search_filter_choice + 5}};
         native_picker(vt_str(S_SEARCH_FILTERS), "", vt_str(S_SEARCH_RESULT_TYPE),
                       choices, YT_SEARCH_FILTER_COUNT, search_view->filter);
     } else if (id >= search_filter_choice && id < search_filter_choice + YT_SEARCH_FILTER_COUNT && search_results_active()) {
@@ -2222,9 +2322,16 @@ void action(int32_t, ui::Handler *, ui::Event *event, void *userdata) {
             fetch(PB_DOWNLOAD, selected_video.video_id, id - 800);
             queued.video = selected_video;
         }
+    } else if (id == 810 && media_page() && !video_pending()) {
+        if (!mutation(job) && !(has_queued && mutation(queued.kind))) {
+            fetch(PB_DOWNLOAD, selected_video.video_id, PB_DOWNLOAD_MP3);
+            queued.video = selected_video;
+        }
     } else if (id == 820) {
         vt_download_cancel_generation(cancel_download_generation);
         cancel_download_generation = 0;
+    } else if (id == 821) {
+        vt_mp3_download_cancel();
     }
     else if (id == 416) { if (shorts_visible) shorts_pending=shorts_index; else open_watch(selected_video, false, {}, watch_local_itag); }
     else if (id == 417) fetch(last_feed.kind, last_feed.text, last_feed.option);
@@ -3041,6 +3148,7 @@ void apply_backend_result(const PbResult *result) {
             if (!startup.ready) menu(vt_str(S_STARTUP_FAILED),vt_str(S_ERR_NET_INIT),vt_str(S_RETRY),418);
             else if (!quitting) {
                 update_navigation_labels();
+                apply_theme_to_home();
                 if (deferred) {
                     fetch(replay.kind,replay.text,replay.option);
                     if (has_queued && queued.kind==replay.kind && queued.option==replay.option) {
@@ -3057,7 +3165,10 @@ void apply_backend_result(const PbResult *result) {
             apply_saved_cover(*result);
         } else if (kind == PB_PREFERENCE) {
             if (result->result < 0) notice(vt_str(S_SETTINGS), vt_str(S_ERR_SAVE_PREF));
-            else if (result->option != PB_PREF_VIDEO) {
+            else if (result->option == PB_PREF_THEME) {
+                apply_theme_to_home();
+                apply_theme_to_watch();
+            } else if (result->option != PB_PREF_VIDEO) {
                 update_navigation_labels();
                 update_subscription_widgets();
                 for (int i = 0; i < 5; ++i) category_valid[i] = category_error[i] = false;
@@ -3629,7 +3740,7 @@ void tick(void *) {
         !has_queued && !leaving && !shorts_stop_pending && !quitting)
         fetch(PB_SUBSCRIBE, pending_subscription_change.channel_id, pending_subscription_change.option);
     if (startup.ready && pending_preferences && !job && !has_queued && !leaving && !shorts_stop_pending) {
-        for (int setting = PB_PREF_LANGUAGE; setting <= PB_PREF_THUMBNAIL; ++setting) {
+        for (int setting = PB_PREF_LANGUAGE; setting <= PB_PREF_THEME; ++setting) {
             const unsigned bit = 1u << setting;
             if (!(pending_preferences & bit)) continue;
             pending_preferences &= ~bit;

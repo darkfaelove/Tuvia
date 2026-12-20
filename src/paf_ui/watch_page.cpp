@@ -537,6 +537,7 @@ void open_watch_now(const yt_video_t &video, PlaybackBookmark bookmark, int loca
     watch_entry_until = 0;
     watch = open_page("watch", true);
     if (!watch) { watch_local_itag = 0; vt_paf_log("Watch page creation failed"); return; }
+    apply_theme_to_watch();
     show_video_texture(watch->FindChild("video_frame"), intrusive_ptr<graph::Surface>());
     watch->SetActivate(false);
     const char *corners[] = {"control_back", "control_more"};
@@ -790,6 +791,26 @@ void confirm_download_closed(int result) {
 }
 
 void download_options(bool current_video) {
+    VtMp3DownloadStatus mp3_status; vt_mp3_download_status(&mp3_status);
+    if (mp3_status.state == VT_MP3_DL_DOWNLOADING || mp3_status.state == VT_MP3_DL_CONVERTING) {
+        char body[448];
+        if (mp3_status.state == VT_MP3_DL_CONVERTING) {
+            snprintf(body, sizeof body, vt_str(S_DOWNLOAD_CONVERTING), mp3_status.title);
+        } else if (mp3_status.total) {
+            snprintf(body, sizeof body, vt_str(S_DOWNLOAD_PROGRESS),
+                mp3_status.title, mp3_status.received / 1048576.0, mp3_status.total / 1048576.0);
+        } else {
+            snprintf(body, sizeof body, vt_str(S_DOWNLOAD_PROGRESS_UNKNOWN),
+                mp3_status.title, mp3_status.received / 1048576.0);
+        }
+        menu(vt_str(S_DOWNLOAD_STOP_TITLE), body, vt_str(S_DOWNLOAD_KEEP), 499,
+             vt_str(S_DOWNLOAD_STOP), 821);
+        return;
+    }
+    if (watch && !strcmp(mp3_status.video_id, selected_video.video_id) && mp3_status.state == VT_MP3_DL_DONE) {
+        menu(vt_str(S_DOWNLOAD_SAVED), mp3_status.path, vt_str(S_DONE), 499);
+        return;
+    }
     VtDownloadStatus status; vt_download_status(&status);
     if (status.state == VT_DOWNLOAD_RUNNING) {
         char body[448];
@@ -822,8 +843,9 @@ void download_options(bool current_video) {
     if (strcmp(stream->video_id, selected_video.video_id) || stream->is_live || !stream->format_count) {
         menu(vt_str(S_DOWNLOAD), vt_str(S_NO_DOWNLOAD), vt_str(S_DONE), 499); return;
     }
-    VtSettingChoice choices[YT_FORMATS_MAX]; char names[YT_FORMATS_MAX][64];
+    VtSettingChoice choices[YT_FORMATS_MAX + 1]; char names[YT_FORMATS_MAX + 1][64];
     unsigned count = 0;
+    choices[count] = {vt_str(S_DOWNLOAD_MP3), 810}; ++count;
     for (int i = 0; i < stream->format_count && i < YT_FORMATS_MAX; ++i) {
         if (stream->formats[i].content_length > 0) snprintf(names[count], sizeof names[count], "%dp MP4 / %.1f MB",
             stream->formats[i].height, stream->formats[i].content_length / 1048576.0);

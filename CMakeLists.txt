@@ -57,19 +57,33 @@ target_compile_options(vitube_jansson PRIVATE
   -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -fno-pic
   $<$<CONFIG:Release>:-O2> -Wno-format-truncation)
 
+# shine fixed-point MP3 encoder for on-device AAC-to-MP3 downloads (LGPL-2.0).
+add_library(vitube_shine STATIC
+  external/shine/bitstream.c external/shine/huffman.c
+  external/shine/kernels.c external/shine/kernels_arm.c external/shine/kernels_x86.c
+  external/shine/l3bitstream.c external/shine/l3loop.c external/shine/l3mdct.c
+  external/shine/info.c external/shine/l3subband.c external/shine/layer3.c
+  external/shine/resample.c external/shine/reservoir.c
+  external/shine/tables.c external/shine/precomputed_tables.c external/shine/psy.c)
+target_include_directories(vitube_shine PUBLIC external/shine)
+target_compile_definitions(vitube_shine PRIVATE SHINE_NO_ENVIRONMENT)
+target_compile_options(vitube_shine PRIVATE
+  -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -fno-pic -fsigned-char
+  $<$<CONFIG:Release>:-O2>)
+
 # The native PAF frontend is the only frontend.
 include(cmake/Paf.cmake)
 add_executable(vitube_paf_probe src/paf_ui/runtime.c src/paf_ui/probe.cpp src/paf_ui/search_page.cpp src/paf_ui/account_page.cpp src/paf_ui/channel_page.cpp src/paf_ui/watch_page.cpp src/paf_ui/player_options.cpp src/paf_ui/shorts_page.cpp src/paf_ui/native_settings.cpp
   src/paf_ui/native_dialog.cpp
   src/paf_ui/pull_refresh.c src/paf_ui/live_badge.c src/paf_ui/image_fetch.c src/paf_ui/tab_layout.c src/paf_ui/pop_fade.c src/paf_ui/launch_param.c src/paf_ui/comment_sheet.c
   src/media/live_window.c
-  src/paf_ui/widget_position.cpp src/paf_ui/search_headers.cpp src/paf_ui/header_gradient.c src/paf_ui/home_swipe.c src/paf_ui/watch_pager.c src/paf_ui/startup_queue.c src/paf_ui/shorts_swipe.c src/paf_ui/shorts_load.c src/paf_ui/comment_layout.c src/paf_ui/pagination.c
+  src/paf_ui/widget_position.cpp src/paf_ui/search_headers.cpp src/paf_ui/header_gradient.c src/paf_ui/theme.c src/paf_ui/home_swipe.c src/paf_ui/watch_pager.c src/paf_ui/startup_queue.c src/paf_ui/shorts_swipe.c src/paf_ui/shorts_load.c src/paf_ui/comment_layout.c src/paf_ui/pagination.c
   src/paf_ui/avatars.cpp src/yt/avatar.c src/yt/avatar_lookup.c src/yt/watch_details.c
-  src/yt/video_actions.c src/yt/share_qr.c src/yt/comments.c src/net/download.c src/net/saved_video.c external/qrcodegen/qrcodegen.c
+  src/yt/video_actions.c src/yt/share_qr.c src/yt/comments.c src/net/download.c src/net/mp3_download.c src/net/saved_video.c external/qrcodegen/qrcodegen.c
   src/paf_ui/backend.c src/paf_ui/video_convert.c src/log.c src/store.c src/data_reset.c src/demo_filter.c
   src/ui/strings.c src/ui/strings_table.c src/ui/strings_en.c
-  src/net/http.c src/yt/parse.c src/yt/innertube.c src/yt/oauth.c src/yt/region.c src/yt/login_qr.c
-  src/media/vita_decoder.c src/media/player_source.c src/media/remote_stream.c src/media/hls.c src/media/live_dvr.c)
+  src/net/http.c src/yt/parse.c src/yt/innertube.c src/yt/music.c src/yt/oauth.c src/yt/region.c src/yt/login_qr.c
+  src/media/vita_decoder.c src/media/player_source.c src/media/remote_stream.c src/media/hls.c src/media/live_dvr.c src/media/mp3_encode.c)
 set_source_files_properties(src/paf_ui/video_convert.c PROPERTIES
   COMPILE_OPTIONS "-mcpu=cortex-a9;-mfpu=neon;-mfloat-abi=hard")
 target_include_directories(vitube_paf_probe PRIVATE src external/qrcodegen "${VITUBE_FFMPEG_ROOT}/include")
@@ -81,7 +95,7 @@ target_link_options(vitube_paf_probe PRIVATE -Wl,--defsym,__sce_headroom=0x2000)
 target_link_libraries(vitube_paf_probe PRIVATE vitube_paf
   SceSysmodule_stub SceLibKernel_stub SceDisplay_stub SceCtrl_stub SceAppUtil_stub
   SceIofilemgr_stub SceRtc_stub ScePower_stub SceKernelModulemgr_stub
-  VitaHwDecoder::VitaHwDecoder VitaHttps::VitaHttps vitube_jansson
+  VitaHwDecoder::VitaHwDecoder VitaHttps::VitaHttps vitube_jansson vitube_shine
   vitube_avformat vitube_avcodec vitube_avutil)
 target_compile_options(vitube_paf_probe PRIVATE -ffunction-sections -fdata-sections)
 target_link_options(vitube_paf_probe PRIVATE -Wl,--gc-sections)
@@ -125,6 +139,7 @@ vita_create_vpk(Tuvia.vpk "TUVI00001"
   FILE "${VITUBE_CURL_ROOT}/share/licenses/curl.txt" licenses/curl.txt
   FILE external/vita-https/licenses/certifi-MPL-2.0.txt licenses/certifi-MPL-2.0.txt
   FILE external/sonic/LICENSE licenses/sonic-Apache-2.0.txt
+  FILE external/shine/COPYING licenses/shine-LGPL-2.0.txt
   FILE external/qrcodegen/LICENSE licenses/qrcodegen-MIT.txt
   FILE LICENSE licenses/LICENSE-GPL-3.0.txt
   FILE "${VITUBE_PAF_ROOT}/component/LICENSE" licenses/paf-component-MIT.txt

@@ -15,7 +15,7 @@ enum { PB_INIT = 1, PB_HOME, PB_SEARCH, PB_SUBS, PB_RELATED, PB_MORE,
        PB_SAVED_PLAYLISTS, PB_SAVED_PLAYLIST, PB_SAVED_DOWNLOADS, PB_SAVED_COVER, PB_QUALITY_LIST,
        PB_SEARCH_MORE, PB_SEARCH_PROFILE, PB_SEARCH_IMAGE, PB_SEARCH_PLAYLIST, PB_POST_IMAGE, PB_LIVE_EDGE,
        PB_PREFERENCE };
-enum { PB_PREF_LANGUAGE = 1, PB_PREF_REGION, PB_PREF_VIDEO, PB_PREF_THUMBNAIL };
+enum { PB_PREF_LANGUAGE = 1, PB_PREF_REGION, PB_PREF_VIDEO, PB_PREF_THUMBNAIL, PB_PREF_THEME };
 enum { PB_CHANNEL_CONTINUATION = 8 };
 /* PB_MORE: or'd into the page source when the page belongs to the Home tab. */
 enum { PB_MORE_HOME = 0x100 };
@@ -23,6 +23,7 @@ enum { PB_SEARCH_USER = 0 }; /* Category queries carry their existing 100-104 ta
 enum { PB_HISTORY_FROM_ACCOUNT = 1 };
 enum { PB_SUBSCRIPTION_REMOVE, PB_SUBSCRIPTION_ADD, PB_SUBSCRIPTION_NOTIFY = 10 };
 enum { PB_SEEK_LIVE = 1 };
+enum { PB_DOWNLOAD_MP3 = -1 };
 typedef struct {
     int kind, option, local_itag;
     uint64_t position;

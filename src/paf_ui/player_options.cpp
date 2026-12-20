@@ -114,6 +114,7 @@ const char *preference_title(int setting) {
     case PB_PREF_LANGUAGE: return vt_str(S_ROW_LANGUAGE);
     case PB_PREF_REGION: return vt_str(S_ROW_REGION);
     case PB_PREF_VIDEO: return vt_str(S_PREF_VIDEO_QUALITY);
+    case PB_PREF_THEME: return vt_str(S_PREF_THEME);
     default: return vt_str(S_PREF_THUMBNAIL_QUALITY);
     }
 }
@@ -137,6 +138,7 @@ unsigned preference_option_count(int setting) {
     case PB_PREF_LANGUAGE: return language_rows(nullptr);
     case PB_PREF_REGION: return yt_region_count();
     case PB_PREF_VIDEO: return PB_QUALITY_COUNT + 1;
+    case PB_PREF_THEME: return VT_THEME_COUNT;
     default: return sizeof thumbnail_widths / sizeof *thumbnail_widths;
     }
 }
@@ -164,6 +166,12 @@ VtSettingList preference_list(int setting, VtSettingChoice *options, char (&reso
             options[i + 1] = {resolution[i], command + i + 1};
             if (current == pb_quality_levels[i]) selected = i + 1;
         }
+    } else if (setting == PB_PREF_THEME) {
+        const char *labels[] = {vt_str(S_THEME_LIGHT), vt_str(S_THEME_DARK)};
+        for (unsigned i = 0; i < count; ++i) {
+            options[i] = {labels[i], command + static_cast<int>(i)};
+            if (current == static_cast<int>(i)) selected = static_cast<int>(i);
+        }
     } else {
         const char *labels[] = {vt_str(S_THUMB_LOW),
             vt_str(S_THUMB_STANDARD), vt_str(S_THUMB_HIGH)};
@@ -178,7 +186,7 @@ VtSettingList preference_list(int setting, VtSettingChoice *options, char (&reso
 void choose_preference(int command) {
     const int setting = (command - preference_choice) / preference_choice_stride;
     const int index = (command - preference_choice) % preference_choice_stride;
-    if (setting < PB_PREF_LANGUAGE || setting > PB_PREF_THUMBNAIL || index < 0 ||
+    if (setting < PB_PREF_LANGUAGE || setting > PB_PREF_THEME || index < 0 ||
         static_cast<unsigned>(index) >= preference_option_count(setting)) return;
     int value = index;
     if (setting == PB_PREF_LANGUAGE) {

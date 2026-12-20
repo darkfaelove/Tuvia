@@ -13,6 +13,9 @@ Tuvia is built on the Vita's own PAF interface framework (ScePaf) and plays vide
 ## Some features...
 
 - PAF interface: touch, buttons, scrolling and sounds all work just like the vita's own system apps.
+- Dark mode & UI polish: toggle between Light and OLED-friendly Dark themes live in Settings (`...` → Settings → Theme), including matching header gradients, rail, cards, and watch page.
+- YouTube Music support: browse YouTube Music directly from the Home **Music** tab and search YouTube Music songs via Search → Filter → **YouTube Music**.
+- On-device MP3 downloads: download tracks as 128 kbps `.mp3` files with ID3v2.3 metadata (title, artist, embedded album art) using the bundled `shine` fixed-point encoder, saved to `ux0:music/Tuvia/`.
 - Shorts: switch to portrait full screen and swipe up or down between videos, just like the official app. Tap to pause, double tap to like.
 - Hardware decoding: up to 720p. Live streams and premieres work too, and you can rewind them (DVR).
 - Sign in: enter a code or scan a QR code on another device and you're in. You get your personalized home feed, subscriptions, likes, subscribing to channels and watch history.

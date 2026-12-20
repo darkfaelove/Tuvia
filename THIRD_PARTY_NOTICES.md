@@ -41,4 +41,6 @@ Entertainment. All other artwork is Tuvia's own.
 
 ## Special thanks
 
+- **[shine](https://github.com/toots/shine)** — LGPL-2.0-only. Fixed-point MP3 encoder used for on-device AAC-to-MP3 audio downloads (`external/shine/COPYING`).
+
 Special thanks to [NetStream](https://github.com/GrapheneCt/NetStream) (GrapheneCt), [BetterHomebrewBrowser](https://github.com/Ibrahim778/BetterHomebrewBrowser) (Ibrahim778), [Return YouTube Dislike](https://returnyoutubedislike.com) and [YouTube UWP](https://github.com/zemonkamin/youtube_uwp) (zemonkamin). Tuvia learned a lot from how they handle the PAF interface and their API work, but doesn't use any of their code.

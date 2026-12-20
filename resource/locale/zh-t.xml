@@ -192,4 +192,11 @@
   <string src="找不到系統設定模組，已停用原生設定。" id="msg_err_settings_module" />
   <string src="Sony libc 未載入，已停用設定。" id="msg_err_settings_libc" />
   <string src="AppSettings 未載入，已停用設定。" id="msg_err_settings_appsettings" />
+  <string src="外觀主題" id="msg_pref_theme" />
+  <string src="淺色" id="msg_theme_light" />
+  <string src="深色" id="msg_theme_dark" />
+  <string src="YouTube Music 音樂" id="msg_filter_music" />
+  <string src="MP3 音訊 (128 kbps)" id="msg_download_mp3" />
+  <string src="正在將 %s 轉換為 MP3..." id="msg_download_converting" />
+  <string src="無法將音訊轉換為 MP3。" id="msg_err_mp3_encode" />
 </stringset>

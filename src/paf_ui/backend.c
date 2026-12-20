@@ -1,11 +1,14 @@
 /* GPL-3.0-only. Serialized blocking work, independent of the native UI. */
 #include "paf_ui/backend.h"
 #include "paf_ui/runtime.h"
+#include "paf_ui/theme.h"
 #include "app.h"
 #include "log.h"
 #include "net/http.h"
 #include "net/download.h"
+#include "net/mp3_download.h"
 #include "yt/innertube.h"
+#include "yt/music.h"
 #include "yt/parse.h"
 #include "yt/region.h"
 #include "yt/login_qr.h"
@@ -37,7 +40,7 @@ static char recent_details_id[YT_VIDEO_ID_LEN];
 static yt_watch_details_t recent_details;
 static char *quality_master;
 const int pb_quality_levels[PB_QUALITY_COUNT] = {144, 240, 360, 480, 720};
-static int preferred_video, preferred_thumbnail = 320;
+static int preferred_video, preferred_thumbnail = 320, preferred_theme = VT_THEME_LIGHT;
 
 #define PREFERENCES_PATH VITUBE_DATA_DIR "/playback_preferences.txt"
 static int valid_resolution(int value) {
@@ -62,10 +65,12 @@ static void load_preferences(void) {
         sceIoClose(fd);
     }
     vt_io_unlock();
-    int video, thumbnail;
-    if (sscanf(text, "%d %d", &video, &thumbnail) == 2) {
+    int video, thumbnail, theme = VT_THEME_LIGHT;
+    int scanned = sscanf(text, "%d %d %d", &video, &thumbnail, &theme);
+    if (scanned >= 2) {
         if (valid_resolution(video)) preferred_video = video;
         if (valid_thumbnail_width(thumbnail)) preferred_thumbnail = thumbnail;
+        if (scanned >= 3 && vt_theme_valid(theme)) preferred_theme = theme;
     }
     apply_language();
     yt_set_thumbnail_width(preferred_thumbnail);
@@ -83,12 +88,13 @@ static int set_preference(int setting, int value) {
         yt_region_set_index(value);
         return 0;
     }
-    int video = preferred_video, thumbnail = preferred_thumbnail;
+    int video = preferred_video, thumbnail = preferred_thumbnail, theme = preferred_theme;
     if (setting == PB_PREF_VIDEO && valid_resolution(value)) video = value;
     else if (setting == PB_PREF_THUMBNAIL && valid_thumbnail_width(value)) thumbnail = value;
+    else if (setting == PB_PREF_THEME && vt_theme_valid(value)) theme = value;
     else return -1;
-    char text[32];
-    int length = snprintf(text, sizeof text, "%d %d\n", video, thumbnail);
+    char text[48];
+    int length = snprintf(text, sizeof text, "%d %d %d\n", video, thumbnail, theme);
     vt_io_lock();
     sceIoMkdir(VITUBE_DATA_DIR, 0777);
     SceUID fd = sceIoOpen(PREFERENCES_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
@@ -98,6 +104,7 @@ static int set_preference(int setting, int value) {
     if (written != length) return -1;
     preferred_video = video;
     preferred_thumbnail = thumbnail;
+    preferred_theme = theme;
     yt_set_thumbnail_width(thumbnail);
     return 0;
 }
@@ -172,6 +179,7 @@ int pb_preference(int setting) {
     case PB_PREF_REGION: return yt_region_index();
     case PB_PREF_VIDEO: return preferred_video;
     case PB_PREF_THUMBNAIL: return preferred_thumbnail;
+    case PB_PREF_THEME: return preferred_theme;
     default: return 0;
     }
 }
@@ -339,8 +347,24 @@ static int load_saved_cover(void) {
 }
 
 static int start_download(void) {
-    if (request.option < 0 || request.option >= stream.format_count || stream.is_live ||
-        strcmp(stream.video_id, request.video.video_id)) return -1;
+    if (stream.is_live || strcmp(stream.video_id, request.video.video_id)) return -1;
+    if (request.option == PB_DOWNLOAD_MP3) {
+        VtMp3DownloadStatus mp3_st;
+        vt_mp3_download_status(&mp3_st);
+        if (mp3_st.state == VT_MP3_DL_DOWNLOADING || mp3_st.state == VT_MP3_DL_CONVERTING) return -1;
+        yt_format_t audio_fmt = {0};
+        if (yt_music_resolve_audio(request.video.video_id, &cancel, &audio_fmt) < 0) {
+            if (stream.format_count > 0) audio_fmt = stream.formats[0];
+            else return -1;
+        }
+        if (cancel) return -1;
+        http_buf_t cover = {0};
+        get_video_cover(&request.video, &cover);
+        int ret = cancel ? -1 : vt_mp3_download_start(&request.video, &audio_fmt, cover.data, cover.len);
+        http_buf_free(&cover);
+        return ret;
+    }
+    if (request.option < 0 || request.option >= stream.format_count) return -1;
     VtDownloadStatus status;
     vt_download_status(&status);
     if (status.state == VT_DOWNLOAD_RUNNING) return -1;
@@ -395,6 +419,10 @@ static void execute(void) {
         if (request.option >= YT_SEARCH_ALL && request.option < YT_SEARCH_FILTER_COUNT) {
             if (!cancel) vt_store_search_add(request.text);
             ret = yt_search_results(request.text, request.option, NULL, &cancel, &result.search);
+        } else if (request.option == 103) {
+            ret = yt_music_home(&cancel, &result.videos);
+            if (ret < 0 || result.videos.count == 0)
+                ret = yt_search(request.text, &cancel, &result.videos, NULL);
         } else if (request.option == 104) ret = yt_live_feed(NULL, &cancel, &result.videos);
         else ret = yt_search(request.text, &cancel, &result.videos, NULL);
         break;
@@ -682,6 +710,7 @@ void pb_cancel(void) {
     if (request.kind == PB_OPEN || request.kind == PB_SEEK || request.kind == PB_QUALITY || request.kind == PB_LIVE_EDGE) media_cancel = 1;
 }
 void pb_shutdown(void) {
+    vt_mp3_download_shutdown();
     if (!started) return;
     cancel = media_cancel = 1;
     pthread_mutex_lock(&lock); exiting = 1; pthread_cond_signal(&wake); pthread_mutex_unlock(&lock);

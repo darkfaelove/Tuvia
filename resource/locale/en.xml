@@ -192,4 +192,11 @@
   <string src="Settings module absent; native callbacks suppressed" id="msg_err_settings_module" />
   <string src="Sony libc did not load; settings disabled" id="msg_err_settings_libc" />
   <string src="AppSettings did not load; settings disabled" id="msg_err_settings_appsettings" />
+  <string src="Theme" id="msg_pref_theme" />
+  <string src="Light" id="msg_theme_light" />
+  <string src="Dark" id="msg_theme_dark" />
+  <string src="YouTube Music" id="msg_filter_music" />
+  <string src="MP3 Audio (128 kbps)" id="msg_download_mp3" />
+  <string src="Converting %s to MP3..." id="msg_download_converting" />
+  <string src="Unable to convert audio to MP3." id="msg_err_mp3_encode" />
 </stringset>

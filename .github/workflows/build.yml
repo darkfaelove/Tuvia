@@ -1,0 +1,56 @@
+name: Build & Test Tuvia
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit-tests:
+    name: Host Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host test dependencies
+        run: sudo apt-get update && sudo apt-get install -y gcc g++ libjansson-dev python3
+      - name: Check string catalogues
+        run: python3 tools/strings_xml.py check
+      - name: Run unit test suite
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+  build-vpk:
+    name: Build PS Vita VPK
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    container:
+      image: vitasdk/vitasdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: apt-get update && apt-get install -y cmake ninja-build python3 git curl patch
+      - name: Cache bundled FFmpeg and curl-mbedtls
+        uses: actions/cache@v4
+        with:
+          path: |
+            external/vita-hw-decoder/build/deps/ffmpeg-vita-hw
+            external/vita-https/build/deps/curl-mbedtls
+          key: vita-deps-${{ hashFiles('external/vita-hw-decoder/tools/build-ffmpeg.sh', 'external/vita-https/tools/build-curl-mbedtls.sh') }}
+      - name: Build bundled dependencies (if not cached)
+        run: |
+          if [ ! -f external/vita-hw-decoder/build/deps/ffmpeg-vita-hw/lib/libavcodec.a ]; then
+            (cd external/vita-hw-decoder && ./tools/build-ffmpeg.sh)
+          fi
+          if [ ! -f external/vita-https/build/deps/curl-mbedtls/lib/libcurl.a ]; then
+            (cd external/vita-https && ./tools/build-curl-mbedtls.sh)
+          fi
+      - name: Bootstrap PAF and build Tuvia.vpk
+        run: |
+          python3 tools/bootstrap_paf.py --probe --sdk "$VITASDK"
+          cmake -S . -B build/paf-probe -G Ninja
+          cmake --build build/paf-probe
+      - name: Upload Tuvia.vpk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tuvia-vpk
+          path: build/paf-probe/Tuvia.vpk

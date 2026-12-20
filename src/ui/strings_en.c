@@ -196,6 +196,13 @@ const char *const vt_strings_en[VT_STR_COUNT] = {
     [S_ERR_SETTINGS_MODULE] = "Settings module absent; native callbacks suppressed",
     [S_ERR_SETTINGS_LIBC] = "Sony libc did not load; settings disabled",
     [S_ERR_SETTINGS_APPSETTINGS] = "AppSettings did not load; settings disabled",
+    [S_PREF_THEME] = "Theme",
+    [S_THEME_LIGHT] = "Light",
+    [S_THEME_DARK] = "Dark",
+    [S_FILTER_MUSIC] = "YouTube Music",
+    [S_DOWNLOAD_MP3] = "MP3 Audio (128 kbps)",
+    [S_DOWNLOAD_CONVERTING] = "Converting %s to MP3...",
+    [S_ERR_MP3_ENCODE] = "Unable to convert audio to MP3.",
 };
 
 /* Each key's id in the RCO string table. */
@@ -392,4 +399,11 @@ const char *const vt_string_ids[VT_STR_COUNT] = {
     [S_ERR_SETTINGS_MODULE] = "msg_err_settings_module",
     [S_ERR_SETTINGS_LIBC] = "msg_err_settings_libc",
     [S_ERR_SETTINGS_APPSETTINGS] = "msg_err_settings_appsettings",
+    [S_PREF_THEME] = "msg_pref_theme",
+    [S_THEME_LIGHT] = "msg_theme_light",
+    [S_THEME_DARK] = "msg_theme_dark",
+    [S_FILTER_MUSIC] = "msg_filter_music",
+    [S_DOWNLOAD_MP3] = "msg_download_mp3",
+    [S_DOWNLOAD_CONVERTING] = "msg_download_converting",
+    [S_ERR_MP3_ENCODE] = "msg_err_mp3_encode",
 };

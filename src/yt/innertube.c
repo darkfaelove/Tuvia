@@ -14,6 +14,7 @@
 #include "yt/oauth.h"
 #include "yt/parse.h"
 #include "yt/search.h"
+#include "yt/music.h"
 #include "yt/region.h"
 #include "yt/video_actions.h"
 #include "ui/strings.h"
@@ -344,10 +345,13 @@ int yt_search(const char *query, volatile int *cancel, yt_video_list_t *out,
 int yt_search_results(const char *query, int filter, const char *continuation,
                       volatile int *cancel, yt_search_page_t *out) {
     static const char *params[YT_SEARCH_FILTER_COUNT] = {
-        "", "EgIQAQ==", "EgIQCQ==", "EgIQAw==", "EgIQAg=="
+        "", "EgIQAQ==", "EgIQCQ==", "EgIQAw==", "EgIQAg==", ""
     };
     memset(out, 0, sizeof *out);
     if (filter < 0 || filter >= YT_SEARCH_FILTER_COUNT || !query || !query[0]) return -1;
+    if (filter == YT_SEARCH_MUSIC) {
+        return yt_music_search(query, continuation, cancel, &out->videos);
+    }
     json_t *body = continuation && *continuation ? json_pack("{s:s}", "continuation", continuation) :
         json_pack("{s:s}", "query", query);
     if (!body) return -1;
@@ -396,6 +400,8 @@ int yt_video_page_continue(const char *token, yt_page_source_t source,
                            volatile int *cancel, yt_video_list_t *out) {
     if (source == YT_PAGE_HISTORY) return token && *token ? yt_watch_history(token, cancel, out) : -1;
     if (source == YT_PAGE_SEARCH_LIVE) return token && *token ? yt_live_feed(token, cancel, out) : -1;
+    if (source == YT_PAGE_MUSIC_BROWSE) return token && *token ? yt_music_continue(token, cancel, out) : -1;
+    if (source == YT_PAGE_MUSIC_SEARCH) return token && *token ? yt_music_search(NULL, token, cancel, out) : -1;
     if (!token || !*token || source < YT_PAGE_SEARCH || source > YT_PAGE_BROWSE_VISIONOS) return -1;
     json_t *body = json_pack("{s:s}", "continuation", token);
     if (source != YT_PAGE_SEARCH) return browse_video_list(body, source, cancel, out);

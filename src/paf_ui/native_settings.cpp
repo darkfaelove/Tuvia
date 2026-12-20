@@ -24,7 +24,7 @@ const char *failure_text() { return vt_str(static_cast<VtStringId>(failure_reaso
 bool failure_reported;
 paf::wstring *strings;
 constexpr unsigned max_choices = 16;
-constexpr unsigned max_preference_rows = 4;
+constexpr unsigned max_preference_rows = 5;
 constexpr unsigned list_string_base = max_choices + 2;
 constexpr unsigned about_title_string = list_string_base + max_preference_rows * (max_choices + 1);
 constexpr unsigned about_body_string = about_title_string + 1;
