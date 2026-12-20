@@ -27,8 +27,19 @@ jobs:
       image: vitasdk/vitasdk:latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install build tools
-        run: apt-get update && apt-get install -y cmake ninja-build python3 git curl patch
+      - name: Install build tools and VitaSDK packages
+        run: |
+          apt-get update && apt-get install -y cmake ninja-build python3 git curl patch g++
+          if command -v vdpm >/dev/null; then
+            yes | vdpm mbedtls zlib zstd libpng libjpeg-turbo libvita2d || true
+          fi
+      - name: Build psp2cxml-tool
+        run: |
+          git clone --depth 1 https://github.com/Princess-of-Sleeping/psp2cxml-tool.git /tmp/psp2cxml-tool
+          cmake -S /tmp/psp2cxml-tool -B /tmp/psp2cxml-tool-build -G Ninja
+          cmake --build /tmp/psp2cxml-tool-build --target psp2cxml-tool
+          mkdir -p build/host-tools
+          cp /tmp/psp2cxml-tool-build/psp2cxml-tool build/host-tools/psp2cxml-tool
       - name: Cache bundled FFmpeg and curl-mbedtls
         uses: actions/cache@v4
         with:

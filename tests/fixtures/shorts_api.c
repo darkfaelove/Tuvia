@@ -1,4 +1,5 @@
 #include "yt/innertube.h"
+#include "yt/music.h"
 #include "net/http.h"
 #include "ui/strings.h"
 #include <jansson.h>
@@ -19,6 +20,16 @@ void vt_log(const char *fmt,...) {(void)fmt;}
 char *http_escape(const char *s) {return strdup(s);}
 void http_buf_free(http_buf_t *out) {free(out->data);memset(out,0,sizeof *out);}
 int yt_video_id_valid(const char *id) { return !strcmp(id, "aqz-KE-bpKQ"); }
+/* Music pagination is covered by its own parser/client tests. */
+int yt_music_search(const char *query, const char *continuation,
+                    volatile int *cancel, yt_video_list_t *out) {
+    (void)query; (void)continuation; (void)cancel; (void)out;
+    return -1;
+}
+int yt_music_continue(const char *continuation, volatile int *cancel, yt_video_list_t *out) {
+    (void)continuation; (void)cancel; (void)out;
+    return -1;
+}
 int http_get(const char *url, const char *const *headers, volatile int *cancel, http_buf_t *out, long *status) {
     (void)cancel;
     *status = 200;
